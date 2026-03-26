@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flo — Agency Task Management</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #16161f;
+    --bg4: #1c1c28;
+    --surface: #1e1e2e;
+    --surface2: #252538;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --accent: #7c6ef7;
+    --accent2: #a394ff;
+    --accent3: #4f46e5;
+    --teal: #14b8a6;
+    --rose: #f43f5e;
+    --amber: #f59e0b;
+    --emerald: #10b981;
+    --sky: #38bdf8;
+    --purple: #a855f7;
+    --text: #e8e6f0;
+    --text2: #9b99b0;
+    --text3: #6b6980;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --shadow-lg: 0 8px 48px rgba(0,0,0,0.6);
+    --glow: 0 0 32px rgba(124,110,247,0.2);
+  }
+  html, body, #root { height: 100%; width: 100%; overflow: hidden; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.5; }
+  h1,h2,h3,h4,h5,h6 { font-family: 'Syne', sans-serif; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  input, textarea, select { background: var(--bg3); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 12px; font-family: 'DM Sans', sans-serif; font-size: 14px; outline: none; transition: border 0.2s; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  button { cursor: pointer; font-family: 'DM Sans', sans-serif; border: none; background: none; color: var(--text); }
+  * { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } = React;
+
+// ── DATA MODELS ──────────────────────────────────────────────────────────────
+const ROLES = { ADMIN: 'admin', MANAGER: 'manager', LEAD: 'lead', MEMBER: 'member', CLIENT: 'client' };
+const PROJECT_TYPES = ['Web Development','Mobile App','Brand Identity','SEO Campaign','Social Media','Content Strategy','UI/UX Design','Video Production','Email Marketing','Analytics'];
+const STATUSES = { BACKLOG: 'backlog', TODO: 'todo', IN_PROGRESS: 'in_progress', REVIEW: 'review', DONE: 'done', BLOCKED: 'blocked' };
+const PRIORITIES = { CRITICAL: 'critical', HIGH: 'high', MEDIUM: 'medium', LOW: 'low' };
+
+const USERS = [
+  { id:'u1', name:'Alex Rivera', email:'alex@flo.agency', role: ROLES.ADMIN, avatar:'AR', team:'Leadership', color:'#7c6ef7' },
+  { id:'u2', name:'Sam Chen', email:'sam@flo.agency', role: ROLES.MANAGER, avatar:'SC', team:'Development', color:'#14b8a6' },
+  { id:'u3', name:'Jordan Lee', email:'jordan@flo.agency', role: ROLES.LEAD, avatar:'JL', team:'Design', color:'#f43f5e' },
+  { id:'u4', name:'Maya Patel', email:'maya@flo.agency', role: ROLES.MEMBER, avatar:'MP', team:'Development', color:'#f59e0b' },
+  { id:'u5', name:'Chris Wang', email:'chris@flo.agency', role: ROLES.MEMBER, avatar:'CW', team:'Design', color:'#10b981' },
+  { id:'u6', name:'Dana Kim', email:'dana@flo.agency', role: ROLES.MEMBER, avatar:'DK', team:'Marketing', color:'#38bdf8' },
+  { id:'u7', name:'Riley Moss', email:'riley@flo.agency', role: ROLES.LEAD, avatar:'RM', team:'Marketing', color:'#a855f7' },
+  { id:'u8', name:'Taylor Brooks', email:'taylor@client.com', role: ROLES.CLIENT, avatar:'TB', team:'External', color:'#6b6980' },
+];
+
+const TEAMS = [
+  { id:'t1', name:'Development', color:'#14b8a6', members:['u2','u4'] },
+  { id:'t2', name:'Design', color:'#f43f5e', members:['u3','u5'] },
+  { id:'t3', name:'Marketing', color:'#a855f7', members:['u6','u7'] },
+  { id:'t4', name:'Leadership', color:'#7c6ef7', members:['u1'] },
+];
+
+const INITIAL_PROJECTS = [
+  { id:'p1', name:'Apex E-Commerce Platform', type:'Web Development', client:'Apex Corp', status:'in_progress', priority:'high', progress:68, startDate:'2024-01-15', dueDate:'2024-04-30', budget:85000, spent:57800, team:['u2','u4','u3'], lead:'u2', description:'Full-stack e-commerce rebuild with headless CMS', tags:['react','node','postgres'], color:'#7c6ef7' },
+  { id:'p2', name:'Luxe Brand Identity', type:'Brand Identity', client:'Luxe Fashion', status:'review', priority:'high', progress:90, startDate:'2024-02-01', dueDate:'2024-03-31', budget:32000, spent:29500, team:['u3','u5'], lead:'u3', description:'Complete brand overhaul including logo, guidelines, assets', tags:['branding','identity','typography'], color:'#f43f5e' },
+  { id:'p3', name:'GrowFast SEO Q2', type:'SEO Campaign', client:'GrowFast SaaS', status:'todo', priority:'medium', progress:15, startDate:'2024-03-01', dueDate:'2024-06-30', budget:24000, spent:3600, team:['u6','u7'], lead:'u7', description:'Comprehensive SEO strategy and content pipeline', tags:['seo','content','analytics'], color:'#f59e0b' },
+  { id:'p4', name:'Nova Mobile App', type:'Mobile App', client:'Nova Health', status:'in_progress', priority:'critical', progress:42, startDate:'2024-01-20', dueDate:'2024-05-15', budget:120000, spent:50400, team:['u2','u4','u3','u5'], lead:'u2', description:'React Native health tracking app with AI features', tags:['react-native','ai','health'], color:'#10b981' },
+  { id:'p5', name:'Pulse Social Media', type:'Social Media', client:'Pulse Fitness', status:'in_progress', priority:'low', progress:55, startDate:'2024-02-15', dueDate:'2024-05-31', budget:18000, spent:9900, team:['u6','u7'], lead:'u7', description:'Monthly social media management and content creation', tags:['social','content','design'], color:'#38bdf8' },
+  { id:'p6', name:'Vertex Analytics Dashboard', type:'UI/UX Design', client:'Vertex Data', status:'backlog', priority:'medium', progress:5, startDate:'2024-04-01', dueDate:'2024-07-31', budget:45000, spent:0, team:['u3','u5','u2'], lead:'u3', description:'Data visualization dashboard design and development', tags:['ux','data','charts'], color:'#a855f7' },
+];
+
+const INITIAL_TASKS = [
+  { id:'tk1', projectId:'p1', title:'Set up CI/CD pipeline', description:'Configure GitHub Actions for automated testing and deployment', status:'done', priority:'high', assignees:['u2'], dueDate:'2024-02-15', createdAt:'2024-01-20', tags:['devops'], comments:3, attachments:2, timeLogged:480, timeEstimate:600 },
+  { id:'tk2', projectId:'p1', title:'Product listing API endpoints', description:'Build REST API for product catalog with filtering and pagination', status:'in_progress', priority:'high', assignees:['u4'], dueDate:'2024-03-20', createdAt:'2024-01-25', tags:['backend','api'], comments:5, attachments:1, timeLogged:360, timeEstimate:720 },
+  { id:'tk3', projectId:'p1', title:'Checkout flow redesign', description:'Redesign checkout UX based on user research findings', status:'review', priority:'critical', assignees:['u3','u5'], dueDate:'2024-03-25', createdAt:'2024-02-01', tags:['ux','design'], comments:8, attachments:4, timeLogged:540, timeEstimate:600 },
+  { id:'tk4', projectId:'p1', title:'Payment gateway integration', description:'Integrate Stripe with subscription and one-time payment support', status:'todo', priority:'high', assignees:['u4'], dueDate:'2024-04-05', createdAt:'2024-02-10', tags:['payments','stripe'], comments:2, attachments:0, timeLogged:0, timeEstimate:480 },
+  { id:'tk5', projectId:'p2', title:'Logo concepts presentation', description:'Present 3 logo directions to client for feedback', status:'done', priority:'high', assignees:['u3'], dueDate:'2024-02-20', createdAt:'2024-02-05', tags:['logo'], comments:12, attachments:6, timeLogged:960, timeEstimate:900 },
+  { id:'tk6', projectId:'p2', title:'Brand guidelines document', description:'Compile comprehensive brand guidelines PDF', status:'review', priority:'medium', assignees:['u3','u5'], dueDate:'2024-03-28', createdAt:'2024-02-25', tags:['guidelines'], comments:4, attachments:2, timeLogged:480, timeEstimate:600 },
+  { id:'tk7', projectId:'p3', title:'Keyword research & mapping', description:'Complete keyword analysis for all target pages', status:'todo', priority:'high', assignees:['u7'], dueDate:'2024-03-15', createdAt:'2024-03-01', tags:['keywords','research'], comments:1, attachments:1, timeLogged:60, timeEstimate:480 },
+  { id:'tk8', projectId:'p4', title:'Authentication module', description:'Implement OAuth2 + biometric login for mobile', status:'in_progress', priority:'critical', assignees:['u2','u4'], dueDate:'2024-03-30', createdAt:'2024-01-25', tags:['auth','security'], comments:7, attachments:3, timeLogged:720, timeEstimate:960 },
+  { id:'tk9', projectId:'p4', title:'Health metrics dashboard', description:'Design and build the main health metrics UI', status:'in_progress', priority:'high', assignees:['u5'], dueDate:'2024-04-10', createdAt:'2024-02-10', tags:['ui','charts'], comments:6, attachments:5, timeLogged:480, timeEstimate:720 },
+  { id:'tk10', projectId:'p5', title:'March content calendar', description:'Create and schedule all March social content', status:'done', priority:'medium', assignees:['u6'], dueDate:'2024-02-28', createdAt:'2024-02-15', tags:['content','social'], comments:3, attachments:8, timeLogged:360, timeEstimate:360 },
+  { id:'tk11', projectId:'p5', title:'Instagram Reels batch', description:'Produce 8 Reels for April campaign', status:'in_progress', priority:'medium', assignees:['u6','u7'], dueDate:'2024-04-01', createdAt:'2024-03-05', tags:['video','social'], comments:4, attachments:2, timeLogged:240, timeEstimate:600 },
+  { id:'tk12', projectId:'p1', title:'Performance optimization audit', description:'Run Lighthouse audits and implement improvements', status:'todo', priority:'medium', assignees:['u2'], dueDate:'2024-04-15', createdAt:'2024-03-01', tags:['performance'], comments:0, attachments:0, timeLogged:0, timeEstimate:300 },
+];
+
+const NOTIFICATIONS_INIT = [
+  { id:'n1', type:'mention', text:'Jordan mentioned you in Checkout flow redesign', time:'2m ago', read:false, userId:'u1' },
+  { id:'n2', type:'deadline', text:'Nova Mobile App milestone due in 2 days', time:'1h ago', read:false, userId:'u1' },
+  { id:'n3', type:'comment', text:'Sam left a comment on Authentication module', time:'3h ago', read:true, userId:'u1' },
+  { id:'n4', type:'status', text:'Logo concepts marked as Done by Jordan', time:'5h ago', read:true, userId:'u1' },
+  { id:'n5', type:'assign', text:'You were assigned to Payment gateway integration', time:'1d ago', read:true, userId:'u1' },
+];
+
+// ── CONTEXT ───────────────────────────────────────────────────────────────────
+const AppCtx = createContext(null);
+
+function AppProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [projects, setProjects] = useState(INITIAL_PROJECTS);
+  const [tasks, setTasks] = useState(INITIAL_TASKS);
+  const [notifications, setNotifications] = useState(NOTIFICATIONS_INIT);
+  const [view, setView] = useState('dashboard');
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [modal, setModal] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const showToast = useCallback((msg, type='success') => {
+    setToast({ msg, type, id: Date.now() });
+    setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const markNotifRead = useCallback((id) => {
+    setNotifications(ns => ns.map(n => n.id===id ? {...n, read:true} : n));
+  }, []);
+
+  const addTask = useCallback((task) => {
+    const t = { ...task, id:`tk${Date.now()}`, createdAt: new Date().toISOString().slice(0,10), comments:0, attachments:0, timeLogged:0 };
+    setTasks(ts => [...ts, t]);
+    showToast('Task created successfully');
+  }, [showToast]);
+
+  const updateTask = useCallback((id, updates) => {
+    setTasks(ts => ts.map(t => t.id===id ? {...t,...updates} : t));
+    showToast('Task updated');
+  }, [showToast]);
+
+  const addProject = useCallback((proj) => {
+    const p = { ...proj, id:`p${Date.now()}`, progress:0, spent:0 };
+    setProjects(ps => [...ps, p]);
+    showToast('Project created');
+  }, [showToast]);
+
+  const updateProject = useCallback((id, updates) => {
+    setProjects(ps => ps.map(p => p.id===id ? {...p,...updates} : p));
+  }, []);
+
+  const unreadCount = useMemo(() => notifications.filter(n => !n.read && n.userId === currentUser?.id).length, [notifications, currentUser]);
+
+  return (
+    <AppCtx.Provider value={{ currentUser, setCurrentUser, projects, tasks, notifications, unreadCount, view, setView, selectedProject, setSelectedProject, selectedTask, setSelectedTask, modal, setModal, toast, showToast, markNotifRead, addTask, updateTask, addProject, updateProject, USERS, TEAMS }}>
+      {children}
+    </AppCtx.Provider>
+  );
+}
+
+const useApp = () => useContext(AppCtx);
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+const statusMeta = {
+  backlog: { label:'Backlog', color:'#6b6980', bg:'rgba(107,105,128,0.15)' },
+  todo: { label:'To Do', color:'#38bdf8', bg:'rgba(56,189,248,0.12)' },
+  in_progress: { label:'In Progress', color:'#7c6ef7', bg:'rgba(124,110,247,0.15)' },
+  review: { label:'Review', color:'#f59e0b', bg:'rgba(245,158,11,0.15)' },
+  done: { label:'Done', color:'#10b981', bg:'rgba(16,185,129,0.15)' },
+  blocked: { label:'Blocked', color:'#f43f5e', bg:'rgba(244,63,94,0.15)' },
+};
+const priorityMeta = {
+  critical: { label:'Critical', color:'#f43f5e', dot:'🔴' },
+  high: { label:'High', color:'#f59e0b', dot:'🟠' },
+  medium: { label:'Medium', color:'#7c6ef7', dot:'🟣' },
+  low: { label:'Low', color:'#6b6980', dot:'⚪' },
+};
+const typeIcons = {'Web Development':'⬡','Mobile App':'◈','Brand Identity':'◆','SEO Campaign':'◉','Social Media':'◍','Content Strategy':'◎','UI/UX Design':'◐','Video Production':'◑','Email Marketing':'◒','Analytics':'◓'};
+
+const Avatar = ({ user, size=28 }) => (
+  <div style={{ width:size, height:size, borderRadius:'50%', background:`${user?.color}25`, border:`1.5px solid ${user?.color}60`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:size*0.35, fontWeight:600, color:user?.color, flexShrink:0, fontFamily:'Syne' }}>
+    {user?.avatar || '??'}
+  </div>
+);
+
+const Badge = ({ label, color, bg }) => (
+  <span style={{ display:'inline-flex', alignItems:'center', padding:'2px 8px', borderRadius:6, background: bg || `${color}20`, color: color || 'var(--text2)', fontSize:11, fontWeight:500, letterSpacing:'0.02em' }}>
+    {label}
+  </span>
+);
+
+const Progress = ({ value, color='#7c6ef7', height=4 }) => (
+  <div style={{ height, background:'var(--border)', borderRadius:height, overflow:'hidden' }}>
+    <div style={{ height:'100%', width:`${value}%`, background:color, borderRadius:height, transition:'width 0.4s ease' }} />
+  </div>
+);
+
+const Pill = ({ children, active, onClick, color }) => (
+  <button onClick={onClick} style={{ padding:'4px 12px', borderRadius:20, border:`1px solid ${active ? (color||'var(--accent)') : 'var(--border)'}`, background: active ? `${color||'var(--accent)'}20` : 'transparent', color: active ? (color||'var(--accent)') : 'var(--text2)', fontSize:12, fontWeight:500, cursor:'pointer', transition:'all 0.15s' }}>
+    {children}
+  </button>
+);
+
+const IconBtn = ({ onClick, children, active }) => (
+  <button onClick={onClick} style={{ width:32, height:32, borderRadius:8, border:'1px solid var(--border)', background: active ? 'var(--surface2)' : 'transparent', color:'var(--text2)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', fontSize:14, transition:'all 0.15s' }}>
+    {children}
+  </button>
+);
+
+// ── LOGIN ─────────────────────────────────────────────────────────────────────
+function Login() {
+  const { setCurrentUser, setView } = useApp();
+  const [email, setEmail] = useState('');
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState('');
+
+  const login = () => {
+    const user = USERS.find(u => u.email.toLowerCase() === email.toLowerCase());
+    if (user && (pass === 'password' || pass === user.email.split('@')[0])) {
+      setCurrentUser(user);
+      setView('dashboard');
+    } else setErr('Invalid credentials. Try any team email with "password"');
+  };
+
+  return (
+    <div style={{ height:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)', position:'relative', overflow:'hidden' }}>
+      <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse at 30% 20%, rgba(124,110,247,0.12) 0%, transparent 60%), radial-gradient(ellipse at 70% 80%, rgba(20,184,166,0.08) 0%, transparent 60%)' }} />
+      <div style={{ position:'relative', width:400, padding:'48px 40px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:24, boxShadow:'var(--shadow-lg)' }}>
+        <div style={{ textAlign:'center', marginBottom:40 }}>
+          <div style={{ fontSize:32, fontFamily:'Syne', fontWeight:800, letterSpacing:'-1px', color:'var(--text)' }}>
+            <span style={{ color:'var(--accent)' }}>flo</span>
+          </div>
+          <div style={{ color:'var(--text3)', fontSize:13, marginTop:4 }}>Agency Management Platform</div>
+        </div>
+        <div style={{ marginBottom:16 }}>
+          <label style={{ fontSize:12, color:'var(--text2)', marginBottom:6, display:'block', fontWeight:500 }}>Email</label>
+          <input value={email} onChange={e=>setEmail(e.target.value)} onKeyDown={e=>e.key==='Enter'&&login()} placeholder="alex@flo.agency" style={{ width:'100%', padding:'10px 14px', fontSize:14 }} />
+        </div>
+        <div style={{ marginBottom:8 }}>
+          <label style={{ fontSize:12, color:'var(--text2)', marginBottom:6, display:'block', fontWeight:500 }}>Password</label>
+          <input type="password" value={pass} onChange={e=>setPass(e.target.value)} onKeyDown={e=>e.key==='Enter'&&login()} placeholder="••••••••" style={{ width:'100%', padding:'10px 14px', fontSize:14 }} />
+        </div>
+        {err && <div style={{ color:'var(--rose)', fontSize:12, marginBottom:8 }}>{err}</div>}
+        <div style={{ fontSize:11, color:'var(--text3)', marginBottom:24 }}>Demo: any team email + "password"</div>
+        <button onClick={login} style={{ width:'100%', padding:'12px', background:'var(--accent)', border:'none', borderRadius:10, color:'#fff', fontFamily:'Syne', fontWeight:600, fontSize:15, cursor:'pointer', transition:'opacity 0.2s' }} onMouseEnter={e=>e.target.style.opacity=0.9} onMouseLeave={e=>e.target.style.opacity=1}>
+          Sign In →
+        </button>
+        <div style={{ marginTop:24, borderTop:'1px solid var(--border)', paddingTop:20 }}>
+          <div style={{ fontSize:11, color:'var(--text3)', marginBottom:12 }}>Quick access — click to login:</div>
+          <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
+            {USERS.filter(u=>u.role!==ROLES.CLIENT).map(u=>(
+              <button key={u.id} onClick={()=>{ setCurrentUser(u); setView('dashboard'); }} style={{ padding:'4px 10px', borderRadius:6, background:'var(--bg3)', border:'1px solid var(--border)', color:'var(--text2)', fontSize:11, cursor:'pointer', display:'flex', alignItems:'center', gap:5 }}>
+                <span style={{ width:6, height:6, borderRadius:'50%', background:u.color, flexShrink:0 }} />
+                {u.name.split(' ')[0]} <span style={{ color:'var(--text3)', fontSize:10 }}>({u.role})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────────────
+const navItems = [
+  { id:'dashboard', icon:'⬡', label:'Dashboard' },
+  { id:'projects', icon:'◈', label:'Projects' },
+  { id:'tasks', icon:'◉', label:'All Tasks' },
+  { id:'team', icon:'◎', label:'Team' },
+  { id:'analytics', icon:'◓', label:'Analytics' },
+  { id:'timeline', icon:'◐', label:'Timeline' },
+];
+
+function Sidebar() {
+  const { currentUser, view, setView, unreadCount, notifications, markNotifRead, setModal } = useApp();
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  return (
+    <div style={{ width:220, background:'var(--bg2)', borderRight:'1px solid var(--border)', display:'flex', flexDirection:'column', flexShrink:0, position:'relative', zIndex:10 }}>
+      <div style={{ padding:'20px 16px 16px', borderBottom:'1px solid var(--border)' }}>
+        <div style={{ fontFamily:'Syne', fontWeight:800, fontSize:22, letterSpacing:'-1px', color:'var(--text)' }}>
+          <span style={{ color:'var(--accent)' }}>flo</span>
+        </div>
+        <div style={{ fontSize:10, color:'var(--text3)', marginTop:2, letterSpacing:'0.08em', textTransform:'uppercase' }}>Agency OS</div>
+      </div>
+      <nav style={{ flex:1, padding:'12px 8px', overflowY:'auto' }}>
+        {navItems.map(item => (
+          <button key={item.id} onClick={()=>setView(item.id)} style={{ width:'100%', display:'flex', alignItems:'center', gap:10, padding:'9px 10px', borderRadius:10, border:'none', background: view===item.id ? 'rgba(124,110,247,0.15)' : 'transparent', color: view===item.id ? 'var(--accent2)' : 'var(--text2)', cursor:'pointer', fontSize:13, fontWeight: view===item.id ? 500 : 400, marginBottom:2, transition:'all 0.15s', fontFamily:'DM Sans' }}>
+            <span style={{ fontSize:16 }}>{item.icon}</span>
+            {item.label}
+            {view===item.id && <div style={{ marginLeft:'auto', width:4, height:4, borderRadius:'50%', background:'var(--accent)' }} />}
+          </button>
+        ))}
+      </nav>
+      <div style={{ padding:'12px 8px', borderTop:'1px solid var(--border)' }}>
+        <div style={{ position:'relative' }}>
+          <button onClick={()=>setNotifOpen(!notifOpen)} style={{ width:'100%', display:'flex', alignItems:'center', gap:10, padding:'9px 10px', borderRadius:10, border:'none', background:'transparent', color:'var(--text2)', cursor:'pointer', fontSize:13 }}>
+            <span style={{ fontSize:16, position:'relative' }}>
+              🔔
+              {unreadCount > 0 && <span style={{ position:'absolute', top:-4, right:-4, width:14, height:14, borderRadius:'50%', background:'var(--rose)', fontSize:9, color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700 }}>{unreadCount}</span>}
+            </span>
+            Notifications
+          </button>
+          {notifOpen && (
+            <div style={{ position:'absolute', bottom:'100%', left:0, right:0, marginBottom:4, background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, overflow:'hidden', boxShadow:'var(--shadow-lg)', zIndex:999 }}>
+              <div style={{ padding:'12px 14px', borderBottom:'1px solid var(--border)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                <span style={{ fontWeight:600, fontSize:13 }}>Notifications</span>
+                <span style={{ fontSize:11, color:'var(--accent)', cursor:'pointer' }} onClick={()=>notifications.forEach(n=>markNotifRead(n.id))}>Mark all read</span>
+              </div>
+              <div style={{ maxHeight:280, overflowY:'auto' }}>
+                {notifications.filter(n=>n.userId===currentUser?.id).map(n=>(
+                  <div key={n.id} onClick={()=>markNotifRead(n.id)} style={{ padding:'10px 14px', borderBottom:'1px solid var(--border)', background: n.read ? 'transparent' : 'rgba(124,110,247,0.06)', cursor:'pointer', display:'flex', gap:8 }}>
+                    <div style={{ width:6, height:6, borderRadius:'50%', background: n.read ? 'transparent' : 'var(--accent)', marginTop:5, flexShrink:0 }} />
+                    <div>
+                      <div style={{ fontSize:12, color:'var(--text)', lineHeight:1.4 }}>{n.text}</div>
+                      <div style={{ fontSize:11, color:'var(--text3)', marginTop:2 }}>{n.time}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <button onClick={()=>setModal('newProject')} style={{ width:'100%', display:'flex', alignItems:'center', gap:10, padding:'9px 10px', borderRadius:10, border:'1px dashed var(--border2)', background:'transparent', color:'var(--text3)', cursor:'pointer', fontSize:12, marginTop:4 }}>
+          <span>＋</span> New Project
+        </button>
+        <div style={{ display:'flex', alignItems:'center', gap:8, padding:'10px', marginTop:4, borderRadius:10, background:'var(--bg3)' }}>
+          <Avatar user={currentUser} size={30} />
+          <div style={{ flex:1, overflow:'hidden' }}>
+            <div style={{ fontSize:12, fontWeight:500, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{currentUser?.name}</div>
+            <div style={{ fontSize:10, color:'var(--text3)', textTransform:'capitalize' }}>{currentUser?.role}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+function Dashboard() {
+  const { projects, tasks, currentUser, setView, setSelectedProject, USERS } = useApp();
+
+  const myTasks = tasks.filter(t => t.assignees.includes(currentUser?.id) && t.status !== 'done');
+  const overdueCount = tasks.filter(t => t.dueDate < '2024-03-26' && t.status !== 'done').length;
+  const totalBudget = projects.reduce((s,p)=>s+p.budget,0);
+  const totalSpent = projects.reduce((s,p)=>s+p.spent,0);
+  const activeProjects = projects.filter(p=>p.status==='in_progress').length;
+
+  const recentActivity = [
+    { text:'Jordan moved "Checkout flow" to Review', time:'10m ago', user:'u3', type:'status' },
+    { text:'Sam commented on Authentication module', time:'1h ago', user:'u2', type:'comment' },
+    { text:'Maya completed 3 tasks on Apex Platform', time:'2h ago', user:'u4', type:'complete' },
+    { text:'New project "Vertex Analytics" created', time:'5h ago', user:'u1', type:'project' },
+    { text:'Chris uploaded 4 files to Brand Identity', time:'8h ago', user:'u5', type:'upload' },
+  ];
+
+  const statCards = [
+    { label:'Active Projects', value:activeProjects, sub:`${projects.length} total`, icon:'◈', color:'var(--accent)' },
+    { label:'My Open Tasks', value:myTasks.length, sub:`${overdueCount} overdue`, icon:'◉', color:'var(--teal)' },
+    { label:'Budget Used', value:`${Math.round(totalSpent/totalBudget*100)}%`, sub:`$${(totalSpent/1000).toFixed(0)}k of $${(totalBudget/1000).toFixed(0)}k`, icon:'◓', color:'var(--amber)' },
+    { label:'Team Members', value:USERS.filter(u=>u.role!==ROLES.CLIENT).length, sub:'3 teams', icon:'◎', color:'var(--purple)' },
+  ];
+
+  return (
+    <div style={{ flex:1, overflow:'auto', padding:'28px 32px' }}>
+      <div style={{ marginBottom:28 }}>
+        <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:24, color:'var(--text)', marginBottom:4 }}>
+          Good morning, {currentUser?.name?.split(' ')[0]} 👋
+        </div>
+        <div style={{ color:'var(--text3)', fontSize:14 }}>Here's what's happening across your agency today</div>
+      </div>
+
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:16, marginBottom:28 }}>
+        {statCards.map((card,i) => (
+          <div key={i} style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px', position:'relative', overflow:'hidden' }}>
+            <div style={{ position:'absolute', top:12, right:12, fontSize:24, opacity:0.15, color:card.color }}>{card.icon}</div>
+            <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>{card.label}</div>
+            <div style={{ fontFamily:'Syne', fontSize:30, fontWeight:700, color:card.color, lineHeight:1 }}>{card.value}</div>
+            <div style={{ fontSize:12, color:'var(--text3)', marginTop:6 }}>{card.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20, marginBottom:20 }}>
+        <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:18 }}>
+            <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15 }}>Active Projects</div>
+            <button onClick={()=>setView('projects')} style={{ fontSize:11, color:'var(--accent)', cursor:'pointer', background:'none', border:'none' }}>View all →</button>
+          </div>
+          <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+            {projects.filter(p=>p.status==='in_progress').slice(0,4).map(p=>(
+              <div key={p.id} onClick={()=>{ setSelectedProject(p.id); setView('projects'); }} style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 12px', background:'var(--bg3)', borderRadius:10, cursor:'pointer', border:'1px solid transparent', transition:'border 0.15s' }} onMouseEnter={e=>e.currentTarget.style.border='1px solid var(--border2)'} onMouseLeave={e=>e.currentTarget.style.border='1px solid transparent'}>
+                <div style={{ width:8, height:8, borderRadius:'50%', background:p.color, flexShrink:0 }} />
+                <div style={{ flex:1, minWidth:0 }}>
+                  <div style={{ fontSize:13, fontWeight:500, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{p.name}</div>
+                  <div style={{ marginTop:4 }}><Progress value={p.progress} color={p.color} /></div>
+                </div>
+                <div style={{ fontSize:12, color:'var(--text2)', fontWeight:500 }}>{p.progress}%</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+          <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, marginBottom:18 }}>Recent Activity</div>
+          <div style={{ display:'flex', flexDirection:'column', gap:0 }}>
+            {recentActivity.map((act,i) => {
+              const u = USERS.find(u=>u.id===act.user);
+              return (
+                <div key={i} style={{ display:'flex', gap:10, padding:'8px 0', borderBottom: i<recentActivity.length-1 ? '1px solid var(--border)' : 'none' }}>
+                  <Avatar user={u} size={26} />
+                  <div>
+                    <div style={{ fontSize:12, color:'var(--text)', lineHeight:1.5 }}>{act.text}</div>
+                    <div style={{ fontSize:11, color:'var(--text3)', marginTop:2 }}>{act.time}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:18 }}>
+          <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15 }}>My Tasks</div>
+          <button onClick={()=>setView('tasks')} style={{ fontSize:11, color:'var(--accent)', cursor:'pointer', background:'none', border:'none' }}>View all →</button>
+        </div>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))', gap:10 }}>
+          {myTasks.slice(0,6).map(t => {
+            const p = projects.find(p=>p.id===t.projectId);
+            const sm = statusMeta[t.status];
+            const pm = priorityMeta[t.priority];
+            return (
+              <div key={t.id} style={{ padding:'12px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--border)', borderLeft:`3px solid ${pm.color}` }}>
+                <div style={{ fontSize:12, fontWeight:500, color:'var(--text)', marginBottom:6, lineHeight:1.4 }}>{t.title}</div>
+                <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+                  <Badge label={sm.label} color={sm.color} bg={sm.bg} />
+                  <Badge label={p?.name?.split(' ')[0]} color={p?.color} />
+                </div>
+                {t.dueDate && <div style={{ fontSize:11, color:'var(--text3)', marginTop:6 }}>Due {t.dueDate}</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PROJECTS VIEW ─────────────────────────────────────────────────────────────
+function Projects() {
+  const { projects, tasks, USERS, selectedProject, setSelectedProject, setModal, currentUser } = useApp();
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+
+  const canEdit = [ROLES.ADMIN, ROLES.MANAGER].includes(currentUser?.role);
+
+  const filtered = projects.filter(p => {
+    if (filter !== 'all' && p.status !== filter) return false;
+    if (search && !p.name.toLowerCase().includes(search.toLowerCase()) && !p.client.toLowerCase().includes(search.toLowerCase())) return false;
+    if (currentUser?.role === ROLES.MEMBER && !p.team.includes(currentUser.id)) return false;
+    return true;
+  });
+
+  const activeProj = selectedProject ? projects.find(p=>p.id===selectedProject) : null;
+  const projTasks = activeProj ? tasks.filter(t=>t.projectId===activeProj.id) : [];
+
+  if (activeProj) return <ProjectDetail project={activeProj} tasks={projTasks} onBack={()=>setSelectedProject(null)} />;
+
+  return (
+    <div style={{ flex:1, overflow:'auto', padding:'28px 32px' }}>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:24 }}>
+        <div>
+          <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:22, color:'var(--text)' }}>Projects</div>
+          <div style={{ color:'var(--text3)', fontSize:13, marginTop:2 }}>{filtered.length} projects</div>
+        </div>
+        <div style={{ display:'flex', gap:10, alignItems:'center' }}>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search projects..." style={{ width:200, padding:'8px 12px', fontSize:13 }} />
+          {canEdit && <button onClick={()=>setModal('newProject')} style={{ padding:'8px 16px', background:'var(--accent)', border:'none', borderRadius:8, color:'#fff', fontWeight:500, fontSize:13, cursor:'pointer' }}>＋ New Project</button>}
+        </div>
+      </div>
+      <div style={{ display:'flex', gap:6, marginBottom:20 }}>
+        {['all','in_progress','review','todo','backlog','done'].map(s=>(
+          <Pill key={s} active={filter===s} onClick={()=>setFilter(s)}>
+            {s==='all' ? 'All' : statusMeta[s]?.label || s}
+          </Pill>
+        ))}
+      </div>
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(320px,1fr))', gap:16 }}>
+        {filtered.map(p => <ProjectCard key={p.id} project={p} onClick={()=>setSelectedProject(p.id)} />)}
+      </div>
+    </div>
+  );
+}
+
+function ProjectCard({ project: p, onClick }) {
+  const { USERS, tasks } = useApp();
+  const sm = statusMeta[p.status];
+  const pm = priorityMeta[p.priority];
+  const projTasks = tasks.filter(t=>t.projectId===p.id);
+  const doneTasks = projTasks.filter(t=>t.status==='done').length;
+  const teamMembers = p.team.map(id => USERS.find(u=>u.id===id)).filter(Boolean);
+
+  return (
+    <div onClick={onClick} style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px', cursor:'pointer', transition:'all 0.2s', position:'relative', overflow:'hidden' }} onMouseEnter={e=>{ e.currentTarget.style.border='1px solid var(--border2)'; e.currentTarget.style.transform='translateY(-2px)'; }} onMouseLeave={e=>{ e.currentTarget.style.border='1px solid var(--border)'; e.currentTarget.style.transform='none'; }}>
+      <div style={{ position:'absolute', top:0, left:0, right:0, height:3, background:p.color, borderRadius:'16px 16px 0 0' }} />
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:12 }}>
+        <div style={{ fontSize:20 }}>{typeIcons[p.type] || '◆'}</div>
+        <div style={{ display:'flex', gap:6 }}>
+          <Badge label={sm.label} color={sm.color} bg={sm.bg} />
+          <Badge label={pm.label} color={pm.color} />
+        </div>
+      </div>
+      <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, color:'var(--text)', marginBottom:4 }}>{p.name}</div>
+      <div style={{ fontSize:12, color:'var(--text3)', marginBottom:4 }}>{p.type} · {p.client}</div>
+      <div style={{ fontSize:12, color:'var(--text2)', marginBottom:14, lineHeight:1.4 }}>{p.description}</div>
+
+      <div style={{ marginBottom:10 }}>
+        <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6 }}>
+          <span style={{ fontSize:11, color:'var(--text3)' }}>Progress</span>
+          <span style={{ fontSize:11, color:'var(--text2)', fontWeight:500 }}>{p.progress}%</span>
+        </div>
+        <Progress value={p.progress} color={p.color} height={5} />
+      </div>
+
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+        <div style={{ display:'flex' }}>
+          {teamMembers.slice(0,4).map((u,i)=>(
+            <div key={u.id} style={{ marginLeft: i>0 ? -8 : 0, border:'2px solid var(--surface)' , borderRadius:'50%' }}>
+              <Avatar user={u} size={24} />
+            </div>
+          ))}
+          {teamMembers.length > 4 && <div style={{ width:24, height:24, borderRadius:'50%', background:'var(--bg3)', border:'2px solid var(--surface)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:10, color:'var(--text3)', marginLeft:-8 }}>+{teamMembers.length-4}</div>}
+        </div>
+        <div style={{ fontSize:11, color:'var(--text3)' }}>{doneTasks}/{projTasks.length} tasks · Due {p.dueDate}</div>
+      </div>
+      <div style={{ marginTop:10, display:'flex', justifyContent:'space-between', paddingTop:10, borderTop:'1px solid var(--border)' }}>
+        <div style={{ fontSize:11, color:'var(--text3)' }}>Budget: <span style={{ color:'var(--text2)' }}>${(p.spent/1000).toFixed(0)}k / ${(p.budget/1000).toFixed(0)}k</span></div>
+        <div style={{ fontSize:11, color: p.spent/p.budget > 0.9 ? 'var(--rose)' : 'var(--text3)' }}>{Math.round(p.spent/p.budget*100)}% used</div>
+      </div>
+    </div>
+  );
+}
+
+// ── PROJECT DETAIL ────────────────────────────────────────────────────────────
+function ProjectDetail({ project: p, tasks, onBack }) {
+  const { USERS, addTask, updateTask, currentUser, setModal, updateProject } = useApp();
+  const [boardView, setBoardView] = useState(true);
+  const [taskModal, setTaskModal] = useState(false);
+  const [activeTask, setActiveTask] = useState(null);
+
+  const statuses = ['backlog','todo','in_progress','review','done','blocked'];
+  const canEdit = [ROLES.ADMIN, ROLES.MANAGER, ROLES.LEAD].includes(currentUser?.role);
+
+  const doneTasks = tasks.filter(t=>t.status==='done').length;
+  const teamMembers = p.team.map(id=>USERS.find(u=>u.id===id)).filter(Boolean);
+  const pm = priorityMeta[p.priority];
+  const sm = statusMeta[p.status];
+
+  const moveTask = (taskId, newStatus) => {
+    updateTask(taskId, { status: newStatus });
+  };
+
+  const [dragTask, setDragTask] = useState(null);
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
+      <div style={{ padding:'20px 32px', borderBottom:'1px solid var(--border)', background:'var(--bg2)', flexShrink:0 }}>
+        <button onClick={onBack} style={{ fontSize:12, color:'var(--text3)', background:'none', border:'none', cursor:'pointer', marginBottom:10, display:'flex', alignItems:'center', gap:4 }}>← Back to Projects</button>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start' }}>
+          <div>
+            <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:6 }}>
+              <div style={{ width:10, height:10, borderRadius:'50%', background:p.color }} />
+              <span style={{ fontSize:12, color:'var(--text3)' }}>{p.type} · {p.client}</span>
+            </div>
+            <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:22, color:'var(--text)', marginBottom:8 }}>{p.name}</div>
+            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+              <Badge label={sm.label} color={sm.color} bg={sm.bg} />
+              <Badge label={pm.label} color={pm.color} />
+              {p.tags.map(tag=><Badge key={tag} label={`#${tag}`} color='var(--text3)' bg='var(--bg3)' />)}
+            </div>
+          </div>
+          <div style={{ display:'flex', gap:12, alignItems:'center' }}>
+            <div style={{ textAlign:'right' }}>
+              <div style={{ fontSize:11, color:'var(--text3)' }}>Progress</div>
+              <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:20, color:p.color }}>{p.progress}%</div>
+            </div>
+            <div style={{ textAlign:'right' }}>
+              <div style={{ fontSize:11, color:'var(--text3)' }}>Budget</div>
+              <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:20, color:'var(--text)' }}>${(p.budget/1000).toFixed(0)}k</div>
+            </div>
+            <div style={{ display:'flex' }}>
+              {teamMembers.map((u,i)=>(
+                <div key={u.id} style={{ marginLeft:i>0?-8:0 }}><Avatar user={u} size={32} /></div>
+              ))}
+            </div>
+            {canEdit && <button onClick={()=>setTaskModal(true)} style={{ padding:'8px 16px', background:'var(--accent)', border:'none', borderRadius:8, color:'#fff', fontWeight:500, fontSize:13, cursor:'pointer' }}>＋ Task</button>}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display:'flex', gap:8, padding:'12px 32px', borderBottom:'1px solid var(--border)', flexShrink:0 }}>
+        <Pill active={boardView} onClick={()=>setBoardView(true)}>Board</Pill>
+        <Pill active={!boardView} onClick={()=>setBoardView(false)}>List</Pill>
+        <div style={{ marginLeft:'auto', fontSize:12, color:'var(--text3)' }}>{doneTasks}/{tasks.length} tasks done</div>
+      </div>
+
+      {boardView ? (
+        <div style={{ flex:1, overflow:'auto', padding:'20px 32px' }}>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(6,minmax(220px,1fr))', gap:14, minWidth:'fit-content' }}>
+            {statuses.map(status => {
+              const colTasks = tasks.filter(t=>t.status===status);
+              const sm = statusMeta[status];
+              return (
+                <div key={status} style={{ background:'var(--bg3)', borderRadius:12, padding:'12px', minHeight:100 }}
+                  onDragOver={e=>e.preventDefault()}
+                  onDrop={e=>{e.preventDefault(); if(dragTask) moveTask(dragTask, status);}}>
+                  <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:12 }}>
+                    <div style={{ width:8, height:8, borderRadius:'50%', background:sm.color }} />
+                    <span style={{ fontSize:11, fontWeight:600, color:sm.color, textTransform:'uppercase', letterSpacing:'0.06em' }}>{sm.label}</span>
+                    <span style={{ marginLeft:'auto', fontSize:11, color:'var(--text3)', background:'var(--border)', borderRadius:4, padding:'0 6px' }}>{colTasks.length}</span>
+                  </div>
+                  <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                    {colTasks.map(task=>(
+                      <TaskCard key={task.id} task={task} onDragStart={()=>setDragTask(task.id)} onClick={()=>setActiveTask(task)} />
+                    ))}
+                  </div>
+                  {canEdit && (
+                    <button onClick={()=>{ setTaskModal(true); }} style={{ width:'100%', marginTop:8, padding:'6px', borderRadius:8, border:'1px dashed var(--border)', background:'transparent', color:'var(--text3)', fontSize:12, cursor:'pointer' }}>
+                      + Add task
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div style={{ flex:1, overflow:'auto', padding:'20px 32px' }}>
+          <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, overflow:'hidden' }}>
+            <table style={{ width:'100%', borderCollapse:'collapse' }}>
+              <thead>
+                <tr style={{ borderBottom:'1px solid var(--border)' }}>
+                  {['Task','Status','Priority','Assignees','Due Date','Time'].map(h=>(
+                    <th key={h} style={{ padding:'12px 16px', textAlign:'left', fontSize:11, color:'var(--text3)', fontWeight:500, letterSpacing:'0.06em', textTransform:'uppercase' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tasks.map((task,i) => {
+                  const sm = statusMeta[task.status];
+                  const pm = priorityMeta[task.priority];
+                  const assignees = task.assignees.map(id=>USERS.find(u=>u.id===id)).filter(Boolean);
+                  return (
+                    <tr key={task.id} onClick={()=>setActiveTask(task)} style={{ borderBottom:'1px solid var(--border)', cursor:'pointer', transition:'background 0.15s' }} onMouseEnter={e=>e.currentTarget.style.background='var(--bg3)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
+                      <td style={{ padding:'12px 16px' }}>
+                        <div style={{ fontSize:13, fontWeight:500, color:'var(--text)' }}>{task.title}</div>
+                        <div style={{ fontSize:11, color:'var(--text3)', marginTop:2 }}>{task.description?.slice(0,50)}{task.description?.length>50?'…':''}</div>
+                      </td>
+                      <td style={{ padding:'12px 16px' }}><Badge label={sm.label} color={sm.color} bg={sm.bg} /></td>
+                      <td style={{ padding:'12px 16px' }}><Badge label={pm.label} color={pm.color} /></td>
+                      <td style={{ padding:'12px 16px' }}>
+                        <div style={{ display:'flex' }}>
+                          {assignees.map((u,i)=><div key={u.id} style={{ marginLeft:i>0?-6:0 }}><Avatar user={u} size={22} /></div>)}
+                        </div>
+                      </td>
+                      <td style={{ padding:'12px 16px', fontSize:12, color:'var(--text2)' }}>{task.dueDate}</td>
+                      <td style={{ padding:'12px 16px', fontSize:12, color:'var(--text2)' }}>{Math.round(task.timeLogged/60)}h/{Math.round(task.timeEstimate/60)}h</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {taskModal && <NewTaskModal projectId={p.id} onClose={()=>setTaskModal(false)} onSave={(t)=>{ addTask(t); setTaskModal(false); }} />}
+      {activeTask && <TaskDetailModal task={activeTask} onClose={()=>setActiveTask(null)} onUpdate={(updates)=>{ updateTask(activeTask.id, updates); setActiveTask({...activeTask,...updates}); }} />}
+    </div>
+  );
+}
+
+function TaskCard({ task, onDragStart, onClick }) {
+  const { USERS } = useApp();
+  const pm = priorityMeta[task.priority];
+  const assignees = task.assignees.map(id=>USERS.find(u=>u.id===id)).filter(Boolean);
+  return (
+    <div draggable onDragStart={onDragStart} onClick={onClick} style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:10, padding:'12px', cursor:'pointer', borderLeft:`3px solid ${pm.color}`, transition:'all 0.15s' }} onMouseEnter={e=>e.currentTarget.style.border=`1px solid var(--border2)`} onMouseLeave={e=>e.currentTarget.style.border='1px solid var(--border)'}>
+      <div style={{ fontSize:12, fontWeight:500, color:'var(--text)', marginBottom:8, lineHeight:1.4 }}>{task.title}</div>
+      {task.tags?.length > 0 && (
+        <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginBottom:8 }}>
+          {task.tags.slice(0,3).map(tag=><Badge key={tag} label={tag} color='var(--text3)' bg='var(--bg3)' />)}
+        </div>
+      )}
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+        <div style={{ display:'flex' }}>
+          {assignees.map((u,i)=><div key={u.id} style={{ marginLeft:i>0?-6:0 }}><Avatar user={u} size={20} /></div>)}
+        </div>
+        <div style={{ display:'flex', gap:8, fontSize:11, color:'var(--text3)' }}>
+          {task.comments>0 && <span>💬{task.comments}</span>}
+          {task.attachments>0 && <span>📎{task.attachments}</span>}
+        </div>
+      </div>
+      {task.dueDate && <div style={{ fontSize:10, color:'var(--text3)', marginTop:6 }}>📅 {task.dueDate}</div>}
+    </div>
+  );
+}
+
+// ── TASK DETAIL MODAL ─────────────────────────────────────────────────────────
+function TaskDetailModal({ task, onClose, onUpdate }) {
+  const { USERS, projects } = useApp();
+  const [comment, setComment] = useState('');
+  const [comments, setComments] = useState([
+    { id:1, user:'u2', text:'Looks good, will review tomorrow', time:'2h ago' },
+    { id:2, user:'u3', text:'Needs the new brand colors applied', time:'1d ago' },
+  ].slice(0, task.comments));
+  const p = projects.find(pr=>pr.id===task.projectId);
+  const pm = priorityMeta[task.priority];
+  const sm = statusMeta[task.status];
+  const assignees = task.assignees.map(id=>USERS.find(u=>u.id===id)).filter(Boolean);
+
+  const addComment = () => {
+    if (!comment.trim()) return;
+    setComments(c=>[...c, { id:Date.now(), user:'u1', text:comment, time:'just now' }]);
+    setComment('');
+  };
+
+  return (
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.7)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:1000 }} onClick={onClose}>
+      <div onClick={e=>e.stopPropagation()} style={{ width:720, maxHeight:'85vh', background:'var(--surface)', borderRadius:20, border:'1px solid var(--border)', overflow:'hidden', display:'flex', flexDirection:'column', boxShadow:'var(--shadow-lg)' }}>
+        <div style={{ padding:'20px 24px', borderBottom:'1px solid var(--border)', display:'flex', justifyContent:'space-between', alignItems:'flex-start' }}>
+          <div>
+            <div style={{ display:'flex', gap:8, marginBottom:8 }}>
+              <Badge label={sm.label} color={sm.color} bg={sm.bg} />
+              <Badge label={pm.label} color={pm.color} />
+              {p && <Badge label={p.name.split(' ')[0]} color={p.color} />}
+            </div>
+            <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:18, color:'var(--text)' }}>{task.title}</div>
+          </div>
+          <button onClick={onClose} style={{ color:'var(--text3)', fontSize:18, background:'none', border:'none', cursor:'pointer', padding:'4px' }}>✕</button>
+        </div>
+        <div style={{ display:'flex', flex:1, overflow:'hidden' }}>
+          <div style={{ flex:1, padding:'20px 24px', overflowY:'auto', borderRight:'1px solid var(--border)' }}>
+            <div style={{ fontSize:13, color:'var(--text2)', lineHeight:1.7, marginBottom:20 }}>{task.description}</div>
+            <div style={{ marginBottom:20 }}>
+              <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, letterSpacing:'0.06em', textTransform:'uppercase', marginBottom:12 }}>Comments ({comments.length})</div>
+              {comments.map(c => {
+                const u = USERS.find(u=>u.id===c.user);
+                return (
+                  <div key={c.id} style={{ display:'flex', gap:10, marginBottom:14 }}>
+                    <Avatar user={u} size={28} />
+                    <div style={{ flex:1, background:'var(--bg3)', borderRadius:10, padding:'10px 12px' }}>
+                      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:4 }}>
+                        <span style={{ fontSize:12, fontWeight:500, color:'var(--text)' }}>{u?.name}</span>
+                        <span style={{ fontSize:11, color:'var(--text3)' }}>{c.time}</span>
+                      </div>
+                      <div style={{ fontSize:13, color:'var(--text2)' }}>{c.text}</div>
+                    </div>
+                  </div>
+                );
+              })}
+              <div style={{ display:'flex', gap:8, marginTop:12 }}>
+                <input value={comment} onChange={e=>setComment(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addComment()} placeholder="Add a comment..." style={{ flex:1, padding:'8px 12px', fontSize:13 }} />
+                <button onClick={addComment} style={{ padding:'8px 14px', background:'var(--accent)', border:'none', borderRadius:8, color:'#fff', fontSize:13, cursor:'pointer' }}>Post</button>
+              </div>
+            </div>
+          </div>
+          <div style={{ width:220, padding:'20px', overflowY:'auto', flexShrink:0 }}>
+            <div style={{ marginBottom:20 }}>
+              <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, marginBottom:8, textTransform:'uppercase', letterSpacing:'0.06em' }}>Assignees</div>
+              {assignees.map(u=>(
+                <div key={u.id} style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
+                  <Avatar user={u} size={26} />
+                  <div>
+                    <div style={{ fontSize:12, color:'var(--text)' }}>{u.name}</div>
+                    <div style={{ fontSize:11, color:'var(--text3)' }}>{u.team}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginBottom:16 }}>
+              <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, marginBottom:8, textTransform:'uppercase', letterSpacing:'0.06em' }}>Status</div>
+              <select value={task.status} onChange={e=>onUpdate({ status: e.target.value })} style={{ width:'100%', padding:'6px 10px', fontSize:12 }}>
+                {Object.entries(statusMeta).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            <div style={{ marginBottom:16 }}>
+              <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, marginBottom:8, textTransform:'uppercase', letterSpacing:'0.06em' }}>Priority</div>
+              <select value={task.priority} onChange={e=>onUpdate({ priority: e.target.value })} style={{ width:'100%', padding:'6px 10px', fontSize:12 }}>
+                {Object.entries(priorityMeta).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            <div style={{ marginBottom:16 }}>
+              <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, marginBottom:8, textTransform:'uppercase', letterSpacing:'0.06em' }}>Time Tracking</div>
+              <div style={{ fontSize:12, color:'var(--text2)', marginBottom:6 }}>{Math.round(task.timeLogged/60)}h logged / {Math.round(task.timeEstimate/60)}h estimated</div>
+              <Progress value={task.timeEstimate > 0 ? Math.min(100, task.timeLogged/task.timeEstimate*100) : 0} color='var(--teal)' height={4} />
+            </div>
+            <div>
+              <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, marginBottom:8, textTransform:'uppercase', letterSpacing:'0.06em' }}>Due Date</div>
+              <div style={{ fontSize:12, color:'var(--text2)' }}>{task.dueDate || 'Not set'}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── NEW TASK MODAL ────────────────────────────────────────────────────────────
+function NewTaskModal({ projectId, onClose, onSave }) {
+  const { USERS, projects } = useApp();
+  const [form, setForm] = useState({ title:'', description:'', status:'todo', priority:'medium', assignees:[], dueDate:'', projectId: projectId||'', tags:'', timeEstimate:'' });
+  const set = (k,v) => setForm(f=>({...f,[k]:v}));
+
+  const handleSave = () => {
+    if (!form.title.trim()) return;
+    onSave({ ...form, tags: form.tags ? form.tags.split(',').map(t=>t.trim()) : [], timeEstimate: form.timeEstimate ? parseInt(form.timeEstimate)*60 : 0 });
+  };
+
+  return (
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.7)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:1000 }} onClick={onClose}>
+      <div onClick={e=>e.stopPropagation()} style={{ width:520, background:'var(--surface)', borderRadius:20, border:'1px solid var(--border)', boxShadow:'var(--shadow-lg)', overflow:'hidden' }}>
+        <div style={{ padding:'20px 24px', borderBottom:'1px solid var(--border)', display:'flex', justifyContent:'space-between' }}>
+          <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:17 }}>New Task</div>
+          <button onClick={onClose} style={{ color:'var(--text3)', fontSize:18, background:'none', border:'none', cursor:'pointer' }}>✕</button>
+        </div>
+        <div style={{ padding:'20px 24px', display:'flex', flexDirection:'column', gap:14 }}>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Task Title *</label>
+            <input value={form.title} onChange={e=>set('title',e.target.value)} placeholder="What needs to be done?" style={{ width:'100%' }} />
+          </div>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Description</label>
+            <textarea value={form.description} onChange={e=>set('description',e.target.value)} placeholder="Add details..." style={{ width:'100%', height:80, resize:'vertical', fontFamily:'DM Sans', lineHeight:1.5 }} />
+          </div>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Status</label>
+              <select value={form.status} onChange={e=>set('status',e.target.value)} style={{ width:'100%' }}>
+                {Object.entries(statusMeta).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Priority</label>
+              <select value={form.priority} onChange={e=>set('priority',e.target.value)} style={{ width:'100%' }}>
+                {Object.entries(priorityMeta).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            {!projectId && (
+              <div>
+                <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Project</label>
+                <select value={form.projectId} onChange={e=>set('projectId',e.target.value)} style={{ width:'100%' }}>
+                  <option value=''>Select project...</option>
+                  {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </div>
+            )}
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Due Date</label>
+              <input type="date" value={form.dueDate} onChange={e=>set('dueDate',e.target.value)} style={{ width:'100%' }} />
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Est. Hours</label>
+              <input type="number" value={form.timeEstimate} onChange={e=>set('timeEstimate',e.target.value)} placeholder="0" style={{ width:'100%' }} />
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Assignees</label>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
+              {USERS.filter(u=>u.role!==ROLES.CLIENT).map(u=>(
+                <button key={u.id} onClick={()=>set('assignees', form.assignees.includes(u.id) ? form.assignees.filter(id=>id!==u.id) : [...form.assignees,u.id])} style={{ display:'flex', alignItems:'center', gap:5, padding:'4px 8px', borderRadius:20, border:`1px solid ${form.assignees.includes(u.id) ? u.color : 'var(--border)'}`, background: form.assignees.includes(u.id) ? `${u.color}20` : 'transparent', color: form.assignees.includes(u.id) ? u.color : 'var(--text2)', fontSize:11, cursor:'pointer' }}>
+                  <Avatar user={u} size={16} />{u.name.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Tags (comma separated)</label>
+            <input value={form.tags} onChange={e=>set('tags',e.target.value)} placeholder="design, frontend, api..." style={{ width:'100%' }} />
+          </div>
+        </div>
+        <div style={{ padding:'16px 24px', borderTop:'1px solid var(--border)', display:'flex', justifyContent:'flex-end', gap:10 }}>
+          <button onClick={onClose} style={{ padding:'8px 16px', borderRadius:8, border:'1px solid var(--border)', color:'var(--text2)', background:'transparent', cursor:'pointer', fontSize:13 }}>Cancel</button>
+          <button onClick={handleSave} style={{ padding:'8px 20px', background:'var(--accent)', border:'none', borderRadius:8, color:'#fff', fontWeight:500, fontSize:13, cursor:'pointer' }}>Create Task</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── NEW PROJECT MODAL ─────────────────────────────────────────────────────────
+function NewProjectModal({ onClose }) {
+  const { addProject, USERS } = useApp();
+  const [form, setForm] = useState({ name:'', type:'Web Development', client:'', status:'todo', priority:'medium', startDate:'', dueDate:'', budget:'', description:'', team:[], lead:'', tags:'', color:'#7c6ef7' });
+  const set = (k,v) => setForm(f=>({...f,[k]:v}));
+  const colors = ['#7c6ef7','#14b8a6','#f43f5e','#f59e0b','#10b981','#38bdf8','#a855f7'];
+
+  const handleSave = () => {
+    if (!form.name.trim()) return;
+    addProject({ ...form, budget: parseInt(form.budget)||0, tags: form.tags ? form.tags.split(',').map(t=>t.trim()) : [] });
+    onClose();
+  };
+
+  return (
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.7)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:1000 }} onClick={onClose}>
+      <div onClick={e=>e.stopPropagation()} style={{ width:580, maxHeight:'90vh', background:'var(--surface)', borderRadius:20, border:'1px solid var(--border)', overflow:'hidden', display:'flex', flexDirection:'column', boxShadow:'var(--shadow-lg)' }}>
+        <div style={{ padding:'20px 24px', borderBottom:'1px solid var(--border)', display:'flex', justifyContent:'space-between' }}>
+          <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:17 }}>New Project</div>
+          <button onClick={onClose} style={{ color:'var(--text3)', fontSize:18, background:'none', border:'none', cursor:'pointer' }}>✕</button>
+        </div>
+        <div style={{ padding:'20px 24px', overflowY:'auto', display:'flex', flexDirection:'column', gap:14 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+            <div style={{ gridColumn:'1/-1' }}>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Project Name *</label>
+              <input value={form.name} onChange={e=>set('name',e.target.value)} placeholder="Project name..." style={{ width:'100%' }} />
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Type</label>
+              <select value={form.type} onChange={e=>set('type',e.target.value)} style={{ width:'100%' }}>
+                {PROJECT_TYPES.map(t=><option key={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Client</label>
+              <input value={form.client} onChange={e=>set('client',e.target.value)} placeholder="Client name..." style={{ width:'100%' }} />
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Priority</label>
+              <select value={form.priority} onChange={e=>set('priority',e.target.value)} style={{ width:'100%' }}>
+                {Object.entries(priorityMeta).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Budget ($)</label>
+              <input type="number" value={form.budget} onChange={e=>set('budget',e.target.value)} placeholder="0" style={{ width:'100%' }} />
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Start Date</label>
+              <input type="date" value={form.startDate} onChange={e=>set('startDate',e.target.value)} style={{ width:'100%' }} />
+            </div>
+            <div>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Due Date</label>
+              <input type="date" value={form.dueDate} onChange={e=>set('dueDate',e.target.value)} style={{ width:'100%' }} />
+            </div>
+            <div style={{ gridColumn:'1/-1' }}>
+              <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Description</label>
+              <textarea value={form.description} onChange={e=>set('description',e.target.value)} style={{ width:'100%', height:70, resize:'vertical', fontFamily:'DM Sans' }} />
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:8 }}>Project Color</label>
+            <div style={{ display:'flex', gap:8 }}>
+              {colors.map(c=>(
+                <button key={c} onClick={()=>set('color',c)} style={{ width:28, height:28, borderRadius:'50%', background:c, border: form.color===c ? '3px solid var(--text)' : '3px solid transparent', cursor:'pointer', transition:'border 0.15s' }} />
+              ))}
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:8 }}>Team Members</label>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
+              {USERS.filter(u=>u.role!==ROLES.CLIENT).map(u=>(
+                <button key={u.id} onClick={()=>set('team', form.team.includes(u.id) ? form.team.filter(id=>id!==u.id) : [...form.team,u.id])} style={{ display:'flex', alignItems:'center', gap:5, padding:'4px 10px', borderRadius:20, border:`1px solid ${form.team.includes(u.id) ? u.color : 'var(--border)'}`, background: form.team.includes(u.id) ? `${u.color}20` : 'transparent', color: form.team.includes(u.id) ? u.color : 'var(--text2)', fontSize:12, cursor:'pointer' }}>
+                  <Avatar user={u} size={18} />{u.name.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize:12, color:'var(--text3)', display:'block', marginBottom:6 }}>Tags (comma separated)</label>
+            <input value={form.tags} onChange={e=>set('tags',e.target.value)} placeholder="react, design, client..." style={{ width:'100%' }} />
+          </div>
+        </div>
+        <div style={{ padding:'16px 24px', borderTop:'1px solid var(--border)', display:'flex', justifyContent:'flex-end', gap:10 }}>
+          <button onClick={onClose} style={{ padding:'8px 16px', borderRadius:8, border:'1px solid var(--border)', color:'var(--text2)', background:'transparent', cursor:'pointer', fontSize:13 }}>Cancel</button>
+          <button onClick={handleSave} style={{ padding:'8px 20px', background:'var(--accent)', border:'none', borderRadius:8, color:'#fff', fontWeight:500, fontSize:13, cursor:'pointer' }}>Create Project</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── ALL TASKS VIEW ─────────────────────────────────────────────────────────────
+function AllTasks() {
+  const { tasks, projects, USERS, addTask, updateTask, currentUser } = useApp();
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [taskModal, setTaskModal] = useState(false);
+  const [activeTask, setActiveTask] = useState(null);
+  const [groupBy, setGroupBy] = useState('status');
+
+  const canEdit = [ROLES.ADMIN, ROLES.MANAGER, ROLES.LEAD].includes(currentUser?.role);
+
+  const filtered = tasks.filter(t => {
+    if (filter !== 'all' && t.status !== filter) return false;
+    if (search && !t.title.toLowerCase().includes(search.toLowerCase())) return false;
+    if (currentUser?.role === ROLES.MEMBER && !t.assignees.includes(currentUser.id)) return false;
+    return true;
+  });
+
+  const grouped = useMemo(() => {
+    if (groupBy === 'status') {
+      return Object.entries(statusMeta).map(([k,v]) => ({ key:k, label:v.label, color:v.color, items: filtered.filter(t=>t.status===k) })).filter(g=>g.items.length>0);
+    }
+    if (groupBy === 'priority') {
+      return Object.entries(priorityMeta).map(([k,v]) => ({ key:k, label:v.label, color:v.color, items: filtered.filter(t=>t.priority===k) })).filter(g=>g.items.length>0);
+    }
+    return [{ key:'all', label:'All Tasks', color:'var(--text2)', items: filtered }];
+  }, [filtered, groupBy]);
+
+  return (
+    <div style={{ flex:1, overflow:'auto', padding:'28px 32px' }}>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:24 }}>
+        <div>
+          <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:22, color:'var(--text)' }}>All Tasks</div>
+          <div style={{ color:'var(--text3)', fontSize:13, marginTop:2 }}>{filtered.length} tasks</div>
+        </div>
+        <div style={{ display:'flex', gap:10, alignItems:'center' }}>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search tasks..." style={{ width:200, padding:'8px 12px', fontSize:13 }} />
+          <select value={groupBy} onChange={e=>setGroupBy(e.target.value)} style={{ padding:'8px 12px', fontSize:13, width:130 }}>
+            <option value="status">Group: Status</option>
+            <option value="priority">Group: Priority</option>
+            <option value="none">No grouping</option>
+          </select>
+          {canEdit && <button onClick={()=>setTaskModal(true)} style={{ padding:'8px 16px', background:'var(--accent)', border:'none', borderRadius:8, color:'#fff', fontWeight:500, fontSize:13, cursor:'pointer' }}>＋ New Task</button>}
+        </div>
+      </div>
+      <div style={{ display:'flex', gap:6, marginBottom:20, flexWrap:'wrap' }}>
+        {['all','todo','in_progress','review','done','blocked'].map(s=>(
+          <Pill key={s} active={filter===s} onClick={()=>setFilter(s)}>
+            {s==='all' ? `All (${tasks.length})` : `${statusMeta[s]?.label} (${tasks.filter(t=>t.status===s).length})`}
+          </Pill>
+        ))}
+      </div>
+      <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
+        {grouped.map(group => (
+          <div key={group.key}>
+            <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
+              <div style={{ width:8, height:8, borderRadius:'50%', background:group.color }} />
+              <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:14, color:group.color }}>{group.label}</div>
+              <div style={{ fontSize:11, color:'var(--text3)', background:'var(--bg3)', borderRadius:4, padding:'1px 8px' }}>{group.items.length}</div>
+            </div>
+            <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, overflow:'hidden' }}>
+              <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                <tbody>
+                  {group.items.map((task, i) => {
+                    const p = projects.find(pr=>pr.id===task.projectId);
+                    const sm = statusMeta[task.status];
+                    const pm = priorityMeta[task.priority];
+                    const assignees = task.assignees.map(id=>USERS.find(u=>u.id===id)).filter(Boolean);
+                    return (
+                      <tr key={task.id} onClick={()=>setActiveTask(task)} style={{ borderBottom: i<group.items.length-1 ? '1px solid var(--border)' : 'none', cursor:'pointer', transition:'background 0.1s' }} onMouseEnter={e=>e.currentTarget.style.background='var(--bg3)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
+                        <td style={{ padding:'12px 16px', width:20 }}>
+                          <div style={{ width:12, height:12, borderRadius:'50%', border:`2px solid ${pm.color}`, background: task.status==='done' ? pm.color : 'transparent' }} />
+                        </td>
+                        <td style={{ padding:'12px 8px', flex:1 }}>
+                          <div style={{ fontSize:13, fontWeight:500, color: task.status==='done' ? 'var(--text3)' : 'var(--text)', textDecoration: task.status==='done' ? 'line-through' : 'none' }}>{task.title}</div>
+                          {p && <div style={{ fontSize:11, color:'var(--text3)', marginTop:2 }}>{p.name}</div>}
+                        </td>
+                        <td style={{ padding:'12px 8px', whiteSpace:'nowrap' }}><Badge label={sm.label} color={sm.color} bg={sm.bg} /></td>
+                        <td style={{ padding:'12px 8px', whiteSpace:'nowrap' }}>
+                          <div style={{ display:'flex' }}>
+                            {assignees.map((u,i)=><div key={u.id} style={{ marginLeft:i>0?-6:0 }}><Avatar user={u} size={22} /></div>)}
+                          </div>
+                        </td>
+                        <td style={{ padding:'12px 16px', fontSize:12, color:'var(--text3)', whiteSpace:'nowrap' }}>{task.dueDate}</td>
+                        <td style={{ padding:'12px 16px', fontSize:11, color:'var(--text3)', whiteSpace:'nowrap' }}>
+                          {task.comments>0 && <span style={{ marginRight:8 }}>💬{task.comments}</span>}
+                          {task.attachments>0 && <span>📎{task.attachments}</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+      </div>
+      {taskModal && <NewTaskModal onClose={()=>setTaskModal(false)} onSave={(t)=>{ addTask(t); setTaskModal(false); }} />}
+      {activeTask && <TaskDetailModal task={activeTask} onClose={()=>setActiveTask(null)} onUpdate={(updates)=>{ updateTask(activeTask.id, updates); setActiveTask({...activeTask,...updates}); }} />}
+    </div>
+  );
+}
+
+// ── TEAM VIEW ─────────────────────────────────────────────────────────────────
+function Team() {
+  const { USERS, TEAMS, tasks, projects, currentUser } = useApp();
+  const canViewAll = [ROLES.ADMIN, ROLES.MANAGER].includes(currentUser?.role);
+  const visibleUsers = canViewAll ? USERS : USERS.filter(u => u.team === currentUser?.team || u.id === currentUser?.id);
+
+  return (
+    <div style={{ flex:1, overflow:'auto', padding:'28px 32px' }}>
+      <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:22, color:'var(--text)', marginBottom:4 }}>Team</div>
+      <div style={{ color:'var(--text3)', fontSize:13, marginBottom:24 }}>{visibleUsers.length} members across {TEAMS.length} teams</div>
+
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:16 }}>
+        {visibleUsers.map(user => {
+          const userTasks = tasks.filter(t=>t.assignees.includes(user.id));
+          const openTasks = userTasks.filter(t=>t.status!=='done');
+          const doneTasks = userTasks.filter(t=>t.status==='done');
+          const userProjects = projects.filter(p=>p.team.includes(user.id));
+          const totalHours = userTasks.reduce((s,t)=>s+t.timeLogged,0);
+
+          return (
+            <div key={user.id} style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px', position:'relative', overflow:'hidden' }}>
+              <div style={{ position:'absolute', top:0, left:0, right:0, height:3, background:user.color }} />
+              <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:16 }}>
+                <Avatar user={user} size={44} />
+                <div>
+                  <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, color:'var(--text)' }}>{user.name}</div>
+                  <div style={{ fontSize:12, color:'var(--text3)' }}>{user.team}</div>
+                  <div>
+                    <Badge label={user.role} color={user.color} />
+                  </div>
+                </div>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8, marginBottom:14 }}>
+                {[
+                  { label:'Open Tasks', value:openTasks.length },
+                  { label:'Completed', value:doneTasks.length },
+                  { label:'Projects', value:userProjects.length },
+                ].map(s=>(
+                  <div key={s.label} style={{ background:'var(--bg3)', borderRadius:8, padding:'10px 8px', textAlign:'center' }}>
+                    <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:18, color:user.color }}>{s.value}</div>
+                    <div style={{ fontSize:10, color:'var(--text3)', marginTop:2 }}>{s.label}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize:12, color:'var(--text3)', marginBottom:6 }}>Workload</div>
+              <Progress value={Math.min(100, openTasks.length * 12)} color={user.color} height={5} />
+              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:12 }}>
+                {userProjects.slice(0,3).map(p=>(
+                  <Badge key={p.id} label={p.name.split(' ')[0]} color={p.color} />
+                ))}
+              </div>
+              <div style={{ fontSize:12, color:'var(--text3)', marginTop:10 }}>
+                {Math.round(totalHours/60)}h logged total · {user.email}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── ANALYTICS VIEW ────────────────────────────────────────────────────────────
+function Analytics() {
+  const { projects, tasks, USERS, currentUser } = useApp();
+
+  const totalBudget = projects.reduce((s,p)=>s+p.budget,0);
+  const totalSpent = projects.reduce((s,p)=>s+p.spent,0);
+  const totalTasks = tasks.length;
+  const doneTasks = tasks.filter(t=>t.status==='done').length;
+  const avgProgress = Math.round(projects.reduce((s,p)=>s+p.progress,0)/projects.length);
+
+  const byStatus = Object.entries(statusMeta).map(([k,v]) => ({
+    key:k, label:v.label, color:v.color, count: tasks.filter(t=>t.status===k).length
+  }));
+
+  const byType = PROJECT_TYPES.map(type => ({
+    type, count: projects.filter(p=>p.type===type).length,
+    budget: projects.filter(p=>p.type===type).reduce((s,p)=>s+p.budget,0)
+  })).filter(t=>t.count>0);
+
+  const teamLoad = USERS.filter(u=>u.role!==ROLES.CLIENT).map(u => ({
+    user:u, tasks: tasks.filter(t=>t.assignees.includes(u.id) && t.status!=='done').length
+  }));
+
+  const maxLoad = Math.max(...teamLoad.map(t=>t.tasks), 1);
+
+  const budgetItems = projects.map(p => ({
+    name: p.name.split(' ').slice(0,2).join(' '),
+    budget: p.budget, spent: p.spent, color: p.color,
+    pct: Math.round(p.spent/p.budget*100)
+  })).sort((a,b)=>b.budget-a.budget);
+
+  return (
+    <div style={{ flex:1, overflow:'auto', padding:'28px 32px' }}>
+      <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:22, color:'var(--text)', marginBottom:24 }}>Analytics</div>
+
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:16, marginBottom:24 }}>
+        {[
+          { label:'Total Budget', value:`$${(totalBudget/1000).toFixed(0)}k`, sub:`$${(totalSpent/1000).toFixed(0)}k spent`, color:'var(--accent)' },
+          { label:'Budget Efficiency', value:`${Math.round((1-totalSpent/totalBudget)*100)}%`, sub:'remaining', color:'var(--teal)' },
+          { label:'Task Completion', value:`${Math.round(doneTasks/totalTasks*100)}%`, sub:`${doneTasks}/${totalTasks} done`, color:'var(--emerald)' },
+          { label:'Avg. Progress', value:`${avgProgress}%`, sub:'across all projects', color:'var(--amber)' },
+        ].map((s,i)=>(
+          <div key={i} style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+            <div style={{ fontSize:11, color:'var(--text3)', fontWeight:500, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:8 }}>{s.label}</div>
+            <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:28, color:s.color }}>{s.value}</div>
+            <div style={{ fontSize:12, color:'var(--text3)', marginTop:4 }}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20, marginBottom:20 }}>
+        <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+          <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, marginBottom:18 }}>Tasks by Status</div>
+          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+            {byStatus.filter(s=>s.count>0).map(s=>(
+              <div key={s.key}>
+                <div style={{ display:'flex', justifyContent:'space-between', marginBottom:5 }}>
+                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                    <div style={{ width:8, height:8, borderRadius:'50%', background:s.color }} />
+                    <span style={{ fontSize:12, color:'var(--text2)' }}>{s.label}</span>
+                  </div>
+                  <span style={{ fontSize:12, fontWeight:500, color:'var(--text)' }}>{s.count}</span>
+                </div>
+                <Progress value={totalTasks > 0 ? s.count/totalTasks*100 : 0} color={s.color} height={5} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+          <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, marginBottom:18 }}>Team Workload</div>
+          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+            {teamLoad.sort((a,b)=>b.tasks-a.tasks).map(({ user:u, tasks:t })=>(
+              <div key={u.id}>
+                <div style={{ display:'flex', justifyContent:'space-between', marginBottom:5, alignItems:'center' }}>
+                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                    <Avatar user={u} size={20} />
+                    <span style={{ fontSize:12, color:'var(--text2)' }}>{u.name.split(' ')[0]}</span>
+                  </div>
+                  <span style={{ fontSize:12, fontWeight:500, color:'var(--text)' }}>{t} tasks</span>
+                </div>
+                <Progress value={maxLoad > 0 ? t/maxLoad*100 : 0} color={u.color} height={5} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px', marginBottom:20 }}>
+        <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, marginBottom:18 }}>Budget Overview by Project</div>
+        <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+          {budgetItems.map((item, i) => (
+            <div key={i}>
+              <div style={{ display:'flex', justifyContent:'space-between', marginBottom:5 }}>
+                <span style={{ fontSize:13, color:'var(--text2)' }}>{item.name}</span>
+                <div style={{ display:'flex', gap:12, alignItems:'center' }}>
+                  <span style={{ fontSize:11, color:'var(--text3)' }}>${(item.spent/1000).toFixed(0)}k / ${(item.budget/1000).toFixed(0)}k</span>
+                  <span style={{ fontSize:12, fontWeight:500, color: item.pct > 90 ? 'var(--rose)' : item.pct > 70 ? 'var(--amber)' : 'var(--emerald)' }}>{item.pct}%</span>
+                </div>
+              </div>
+              <div style={{ height:6, background:'var(--border)', borderRadius:6, overflow:'hidden', position:'relative' }}>
+                <div style={{ position:'absolute', height:'100%', width:`${item.pct}%`, background:item.color, borderRadius:6, transition:'width 0.4s' }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'20px' }}>
+        <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:15, marginBottom:18 }}>Projects by Type</div>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))', gap:12 }}>
+          {byType.map((t,i) => {
+            const colors = ['var(--accent)','var(--teal)','var(--rose)','var(--amber)','var(--emerald)','var(--sky)','var(--purple)'];
+            const c = colors[i % colors.length];
+            return (
+              <div key={t.type} style={{ background:'var(--bg3)', borderRadius:12, padding:'14px', textAlign:'center' }}>
+                <div style={{ fontSize:20, marginBottom:8 }}>{typeIcons[t.type]||'◆'}</div>
+                <div style={{ fontFamily:'Syne', fontWeight:600, fontSize:18, color:c }}>{t.count}</div>
+                <div style={{ fontSize:11, color:'var(--text3)', marginTop:4 }}>{t.type}</div>
+                <div style={{ fontSize:11, color:'var(--text3)', marginTop:2 }}>${(t.budget/1000).toFixed(0)}k budget</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── TIMELINE VIEW ─────────────────────────────────────────────────────────────
+function Timeline() {
+  const { projects } = useApp();
+
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
+  const monthNums = [1,2,3,4,5,6,7];
+  const today = 3; // March index
+
+  const getBar = (start, end) => {
+    const s = parseInt(start?.split('-')[1]||1) - 1;
+    const e = parseInt(end?.split('-')[1]||6) - 1;
+    return { left: `${s/7*100}%`, width: `${Math.max((e-s+1)/7*100,5)}%` };
+  };
+
+  return (
+    <div style={{ flex:1, overflow:'auto', padding:'28px 32px' }}>
+      <div style={{ fontFamily:'Syne', fontWeight:700, fontSize:22, color:'var(--text)', marginBottom:4 }}>Timeline</div>
+      <div style={{ color:'var(--text3)', fontSize:13, marginBottom:24 }}>Project Gantt view · 2024</div>
+
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, overflow:'hidden' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'240px 1fr', borderBottom:'1px solid var(--border)' }}>
+          <div style={{ padding:'12px 20px', borderRight:'1px solid var(--border)', fontSize:11, color:'var(--text3)', fontWeight:500, textTransform:'uppercase', letterSpacing:'0.06em' }}>Project</div>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(7,1fr)', padding:'12px 0' }}>
+            {months.map((m,i)=>(
+              <div key={m} style={{ textAlign:'center', fontSize:11, color: i===today ? 'var(--accent)' : 'var(--text3)', fontWeight: i===today ? 600 : 400 }}>{m}</div>
+            ))}
+          </div>
+        </div>
+
+        {projects.map((p,pi) => {
+          const bar = getBar(p.startDate, p.dueDate);
+          return (
+            <div key={p.id} style={{ display:'grid', gridTemplateColumns:'240px 1fr', borderBottom:'1px solid var(--border)', background: pi%2===1 ? 'rgba(255,255,255,0.01)' : 'transparent' }}>
+              <div style={{ padding:'14px 20px', borderRight:'1px solid var(--border)', display:'flex', alignItems:'center', gap:8 }}>
+                <div style={{ width:8, height:8, borderRadius:'50%', background:p.color, flexShrink:0 }} />
+                <div>
+                  <div style={{ fontSize:12, fontWeight:500, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', maxWidth:160 }}>{p.name}</div>
+                  <div style={{ fontSize:10, color:'var(--text3)' }}>{p.progress}% · {statusMeta[p.status]?.label}</div>
+                </div>
+              </div>
+              <div style={{ position:'relative', padding:'10px 0', display:'flex', alignItems:'center' }}>
+                <div style={{ position:'absolute', left: bar.left, width: bar.width, height:24, background:`${p.color}30`, border:`1px solid ${p.color}60`, borderRadius:6, overflow:'hidden' }}>
+                  <div style={{ height:'100%', width:`${p.progress}%`, background:`${p.color}60`, transition:'width 0.4s' }} />
+                  <div style={{ position:'absolute', inset:0, display:'flex', alignItems:'center', paddingLeft:6 }}>
+                    <span style={{ fontSize:10, color:p.color, fontWeight:600, whiteSpace:'nowrap' }}>{p.progress}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        <div style={{ display:'grid', gridTemplateColumns:'240px 1fr' }}>
+          <div style={{ padding:'12px 20px', borderRight:'1px solid var(--border)' }} />
+          <div style={{ position:'relative', height:30 }}>
+            <div style={{ position:'absolute', left:`${today/7*100}%`, top:0, bottom:0, width:1.5, background:'var(--accent)', opacity:0.6 }}>
+              <div style={{ position:'absolute', top:4, left:4, fontSize:10, color:'var(--accent)', whiteSpace:'nowrap', fontWeight:500 }}>Today</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── TOAST ──────────────────────────────────────────────────────────────────────
+function Toast() {
+  const { toast } = useApp();
+  if (!toast) return null;
+  return (
+    <div style={{ position:'fixed', bottom:24, right:24, zIndex:9999, background:'var(--surface)', border:'1px solid var(--border)', borderLeft:`3px solid ${toast.type==='success'?'var(--emerald)':toast.type==='error'?'var(--rose)':'var(--accent)'}`, borderRadius:10, padding:'12px 16px', boxShadow:'var(--shadow-lg)', fontSize:13, color:'var(--text)', animation:'slideIn 0.3s ease', maxWidth:300 }}>
+      {toast.msg}
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function MainApp() {
+  const { currentUser, view, modal, setModal } = useApp();
+
+  if (!currentUser) return <Login />;
+
+  const views = { dashboard: Dashboard, projects: Projects, tasks: AllTasks, team: Team, analytics: Analytics, timeline: Timeline };
+  const ViewComponent = views[view] || Dashboard;
+
+  return (
+    <div style={{ height:'100vh', display:'flex', overflow:'hidden' }}>
+      <Sidebar />
+      <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg)' }}>
+        <ViewComponent />
+      </div>
+      {modal === 'newProject' && <NewProjectModal onClose={()=>setModal(null)} />}
+      <Toast />
+      <style>{`@keyframes slideIn { from { transform: translateX(20px); opacity:0; } to { transform: translateX(0); opacity:1; } }`}</style>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <AppProvider>
+      <MainApp />
+    </AppProvider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
